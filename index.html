@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b6b63">
+<meta name="description" content="Plan your retirement corpus runway with monthly expenses, inflation, returns, loans and planned spends.">
+<title>Corpus Runway</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: inputs are a stack of separate cards on the left (basics first, extras added on demand); the answer and its detail sit on the right. Stacks with the answer first on phones. */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface-2: #e9efef;
+  --ink: #0f1f22;
+  --ink-2: #4a5d61;
+  --line: #d3dedf;
+  --accent: #0b6b63;
+  --accent-ink: #ffffff;
+  --c-living: #0b6b63;
+  --c-annual: #3d5fd0;
+  --c-lump: #c08a1e;
+  --c-emi: #8a5cc2;
+  --bad: #b3362b;
+  --font-display: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1517; --surface: #121e21; --surface-2: #1a2a2e; --ink: #e7f0f0; --ink-2: #92a8ac;
+    --line: #26393d; --accent: #3cc2b4; --accent-ink: #052b27; --c-living: #3cc2b4; --c-annual: #7f9bff;
+    --c-lump: #e3b04b; --c-emi: #b794f0; --bad: #ff8478; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1517; --surface: #121e21; --surface-2: #1a2a2e; --ink: #e7f0f0; --ink-2: #92a8ac;
+  --line: #26393d; --accent: #3cc2b4; --accent-ink: #052b27; --c-living: #3cc2b4; --c-annual: #7f9bff;
+  --c-lump: #e3b04b; --c-emi: #b794f0; --bad: #ff8478; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { margin-bottom: 20px; }
+.brandline { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+.account { display:grid; justify-items:end; gap:7px; min-width:190px; }
+.account-status { color:var(--ink-2); font-size:.78rem; text-align:right; }
+.autosave-banner { display:flex; align-items:center; gap:9px; margin-top:14px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink-2); font-size:.84rem; }
+.autosave-banner strong { color:var(--ink); }
+.autosave-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:var(--accent); }
+.account-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.account-actions button { white-space:nowrap; }
+.scenario-tools { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+.scenario-tools select { max-width:190px; min-width:150px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); font: .85rem var(--font-body); }
+.storage-note { color:var(--ink-2); font-size:.72rem; text-align:right; }
+@media (max-width:680px) { .scenario-tools { justify-content:flex-start; } .storage-note { text-align:left; } }
+@media (max-width:680px) { .brandline { display:grid; } .account { justify-items:start; } .account-status { text-align:left; } .account-actions { justify-content:flex-start; } }
+h1 { font-family: var(--font-display); font-size: 1.6rem; letter-spacing: -0.02em; margin: 0; }
+.sub { color: var(--ink-2); font-size: 0.92rem; max-width: 62ch; }
+.grid { display: grid; grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 880px) { .grid { grid-template-columns: minmax(0, 1fr); } .results { order: -1; } }
+
+/* inputs: one card per topic */
+.inputs { display: grid; gap: 14px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 16px 8px; min-width: 0; }
+.phead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.panel h3 { font-family: var(--font-display); font-size: 1.02rem; margin: 0; letter-spacing: -0.01em; }
+.panel .pd { margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-2); }
+.field { display: grid; gap: 2px; margin-bottom: 12px; min-width: 0; }
+.field label { font-size: 0.85rem; color: var(--ink-2); }
+.inp { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-width: 0; }
+.inp:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.inp span { padding: 0 0 0 10px; color: var(--ink-2); font-family: var(--font-num); font-size: 0.85rem; }
+.inp span.after { padding: 0 10px 0 0; }
+.inp input, .inp select { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 500 0.95rem var(--font-num); padding: 8px 10px; outline: none; width: 100%; }
+.inp input::placeholder { color: var(--ink-2); opacity: 0.5; font-weight: 400; }
+.inp select { font-family: var(--font-body); font-size: 0.88rem; }
+.hint { font-family: var(--font-num); font-size: 0.75rem; color: var(--ink-2); min-height: 1.1em; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.85rem; color: var(--ink-2); margin: 4px 0 10px; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.items { display: grid; gap: 10px; margin-bottom: 10px; }
+.item { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+.item .row3 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.item .row2b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; }
+.item .cap { font-size: 0.7rem; color: var(--ink-2); letter-spacing: 0.05em; text-transform: uppercase; }
+.item .f { display: grid; gap: 2px; min-width: 0; }
+.item .inp input { padding: 6px 8px; font-size: 0.88rem; }
+.item .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.item .top .inp { flex: 1; }
+button { font: 500 0.85rem var(--font-body); border-radius: 6px; padding: 7px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+button:hover { background: var(--surface-2); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.x, button.rm { padding: 4px 9px; color: var(--ink-2); font-size: 0.78rem; flex: none; }
+button.add { border-style: dashed; color: var(--accent); margin-bottom: 12px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.addrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.addrow b { display: block; font-weight: 600; font-size: 0.9rem; }
+.addrow span { font-size: 0.8rem; color: var(--ink-2); }
+details.panel summary { cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; padding-bottom: 8px; }
+details.panel[open] summary { margin-bottom: 8px; }
+.clear { justify-self: start; }
+
+/* results */
+.results { display: grid; gap: 20px; min-width: 0; }
+.verdict { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px; display: grid; gap: 16px; min-width: 0; }
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pill.no { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.big { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.9rem, 5vw, 2.8rem); letter-spacing: -0.03em; line-height: 1.1; margin: 6px 0 0; text-wrap: balance; }
+.big small { font-size: 0.4em; font-weight: 500; color: var(--ink-2); letter-spacing: -0.025em; display: block; margin-top: 6px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.big.idle { color: var(--ink-2); font-size: clamp(1.4rem, 4vw, 2rem); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.fact b { display: block; font-family: var(--font-num); font-weight: 600; font-size: 1.05rem; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.fact span { font-size: 0.8rem; color: var(--ink-2); }
+.warns { margin: 0; padding: 10px 14px 10px 30px; font-size: 0.82rem; color: var(--ink-2); background: color-mix(in srgb, var(--c-lump) 12%, transparent); border-radius: 8px; }
+.errs { margin: 8px 0 0; padding-left: 20px; color: var(--bad); }
+.steps { margin: 4px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 0.9rem; }
+section.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; letter-spacing: -0.01em; }
+.cardhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-2); margin-bottom: 8px; min-height: 1.4em; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.readout { font-family: var(--font-num); font-size: 0.8rem; letter-spacing: -0.01em; color: var(--ink-2); min-height: 3.2em; font-variant-numeric: tabular-nums; }
+.readout b { color: var(--ink); font-weight: 500; }
+svg.chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+svg text { font-family: var(--font-num); font-size: 11px; fill: var(--ink-2); }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
+td { font-family: var(--font-num); font-size: 0.88rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+td:first-child { font-family: var(--font-body); }
+tfoot td { font-weight: 600; border-bottom: 0; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 8px; }
+.split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 4px 0 14px; background: var(--surface-2); }
+.split div { height: 100%; }
+td.base { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+.corner { font-size: 0.7rem; }
+details.sched summary { cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; }
+details.sched[open] summary { margin-bottom: 12px; }
+.note { font-size: 0.8rem; color: var(--ink-2); }
+.real-toggle { display:flex; align-items:center; gap:7px; color:var(--ink-2); font-size:.82rem; }
+.real-toggle input { accent-color:var(--accent); }
+.print-summary { display:none; }
+@media print {
+  .print-summary { display:block; margin-bottom:12px; }
+  @page { size:auto; margin:14mm; }
+  body { background:#fff !important; color:#111 !important; font-size:10pt; }
+  .wrap { max-width:none; padding:0; }
+  .account, .autosave-banner, .inputs, .seg, .real-toggle, button { display:none !important; }
+  .brandline { display:block; }
+  .grid { display:block; }
+  .results { display:block; }
+  .results > section, .verdict { break-inside:avoid; margin:0 0 12px; border:1px solid #bbb; background:#fff !important; color:#111 !important; }
+  .results > section[hidden] { display:none !important; }
+  .note { color:#444 !important; }
+  .tablewrap { overflow:visible; }
+  details.sched:not([open]) > :not(summary) { display:block !important; }
+  table { min-width:0 !important; font-size:8pt; }
+  th,td { padding:4px !important; }
+  .chart { max-height:260px; }
+  .pill { color:#075e56 !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brandline">
+      <div>
+        <h1>Corpus Runway</h1>
+        <div class="sub">How much money you need on day one to cover your expenses, and any loans or planned spends, until the end year.</div>
+      </div>
+      <div class="account" aria-label="Scenario management and saving">
+        <div class="account-status" id="accountStatus" role="status" aria-live="polite">Opening local storage…</div>
+        <div class="scenario-tools">
+          <select id="scenarioSelect" aria-label="Saved scenario"></select>
+          <button type="button" class="primary" id="newScenario">+ New</button>
+          <button type="button" id="renameScenario">Rename</button>
+          <button type="button" id="duplicateScenario">Duplicate</button>
+          <button type="button" id="deleteScenario">Delete</button>
+        </div>
+        <div class="account-actions">
+          <button type="button" id="exportScenarios">Export backup</button>
+          <button type="button" id="importScenarios">Import backup</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="storage-note">Saved privately in this browser · no account required</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <form class="inputs" id="form" autocomplete="off">
+
+      <section class="panel">
+        <div class="phead"><div><h3>Spending and returns</h3><p class="pd">What you spend each month, and how your money grows.</p></div></div>
+        <div class="field"><label for="expense">Monthly expense today</label><div class="inp"><span>₹</span><input id="expense" data-k="expense" type="number" step="5000" min="0" inputmode="decimal" placeholder="e.g. 60000"></div><div class="hint" data-h="expense"></div></div>
+        <div class="row2">
+          <div class="field"><label for="infl">Inflation / yr</label><div class="inp"><input id="infl" data-k="infl" type="number" step="0.25" inputmode="decimal" placeholder="e.g. 6"><span class="after">%</span></div></div>
+          <div class="field"><label for="ret">Return on corpus / yr</label><div class="inp"><input id="ret" data-k="ret" type="number" step="0.25" inputmode="decimal" placeholder="e.g. 9"><span class="after">%</span></div></div>
+        </div>
+        <div class="field"><label for="buffer">Safety buffer</label><div class="inp"><input id="buffer" data-k="buffer" type="number" min="0" max="100" step="1" inputmode="decimal" placeholder="e.g. 10"><span class="after">%</span></div><div class="hint">Extra cushion above the calculated requirement</div></div>
+        <div class="row2">
+          <div class="field"><label for="start">First withdrawal year</label><div class="inp"><input id="start" data-k="start" type="number" step="1" inputmode="numeric" placeholder="e.g. 2030"></div></div>
+          <div class="field"><label for="end">Last withdrawal year</label><div class="inp"><input id="end" data-k="end" type="number" step="1" inputmode="numeric" placeholder="e.g. 2070"></div></div>
+        </div>
+      </section>
+
+      <section class="panel" data-sec="loan" hidden>
+        <div class="phead"><div><h3>Loan EMI</h3><p class="pd">A loan payment you'll still make after the first withdrawal year.</p></div><button type="button" class="rm" data-rm="loan">Remove</button></div>
+        <div class="row2">
+          <div class="field"><label for="emi">Monthly EMI</label><div class="inp"><span>₹</span><input id="emi" data-k="emi" type="number" step="5000" min="0" inputmode="decimal" placeholder="e.g. 50000"></div></div>
+          <div class="field"><label for="loanEnd">Last EMI year</label><div class="inp"><input id="loanEnd" data-k="loanEnd" type="number" step="1" inputmode="numeric" placeholder="e.g. 2045"></div></div>
+        </div>
+      </section>
+
+      <section class="panel" data-sec="incomes" hidden>
+        <div class="phead"><div><h3>Additional income</h3><p class="pd">Recurring monthly income that offsets withdrawals, such as rent or pension. Enter today's monthly amount at the start year.</p></div><button type="button" class="rm" data-rm="incomes">Remove</button></div>
+        <div class="items" id="incomes"></div>
+        <button type="button" class="add" id="addIncome">+ Add income stream</button>
+      </section>
+
+      <section class="panel" data-sec="buckets" hidden>
+        <div class="phead"><div><h3>Yearly spends</h3><p class="pd">Costs that repeat every year, like school fees or a holiday. Paid each December. Amounts are not inflated.</p></div><button type="button" class="rm" data-rm="buckets">Remove</button></div>
+        <div class="items" id="buckets"></div>
+        <button type="button" class="add" id="addBucket">+ Add another yearly spend</button>
+      </section>
+
+      <section class="panel" data-sec="lumps" hidden>
+        <div class="phead"><div><h3>One-time spends</h3><p class="pd">Single large costs in a particular year, like a wedding or a house repair. Paid in December. Amounts are not inflated.</p></div><button type="button" class="rm" data-rm="lumps">Remove</button></div>
+        <div class="items" id="lumps"></div>
+        <button type="button" class="add" id="addLump">+ Add another one-time spend</button>
+      </section>
+
+      <section class="panel" id="addbar">
+        <div class="phead"><div><h3>Also include</h3><p class="pd">Add only what applies to you.</p></div></div>
+        <div id="chips"></div>
+      </section>
+
+      <details class="panel">
+        <summary>Advanced</summary>
+        <div class="field"><label for="mode">How annual rates become monthly</label><div class="inp"><select id="mode" data-k="mode"><option value="simple">Annual rate ÷ 12</option><option value="eff">Compounded: (1 + rate)^(1/12) − 1</option></select></div></div>
+        <label class="check"><input type="checkbox" id="inflToStart" data-k="inflToStart"><span>Also inflate the monthly expense from today to the first withdrawal year</span></label>
+      </details>
+
+      <button type="button" class="clear" id="reset">Clear all fields</button>
+    </form>
+
+    <div class="results">
+      <div class="print-summary" id="printSummary"></div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+
+      <section class="card">
+        <div class="cardhead">
+          <h2>Year by year</h2>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <label class="real-toggle"><input type="checkbox" id="realValues"> Show today's rupees</label>
+            <div class="seg" role="group" aria-label="Chart view">
+            <button type="button" id="mCorpus" aria-pressed="true">Corpus needed</button>
+            <button type="button" id="mSpend" aria-pressed="false">Spending</button>
+            </div>
+          </div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="readout" id="readout"></div>
+        <svg class="chart" id="chart" viewBox="0 0 760 320" role="img" aria-label="Chart of corpus needed or spending by year"></svg>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-bottom:12px">What the corpus pays for</h2>
+        <div class="split" id="split"></div>
+        <div class="tablewrap"><table id="breakdown"></table></div>
+      </section>
+
+      <section class="card" id="comparisonCard">
+        <div class="cardhead"><div><h2>Compare saved scenarios</h2><p class="note" style="margin:3px 0 0">Compare the calculated target across your saved plans.</p></div><button type="button" id="printReport">Export PDF</button></div>
+        <div class="tablewrap"><table id="scenarioComparison"></table></div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-bottom:4px">If returns or inflation differ</h2>
+        <p class="note" style="margin:0 0 12px">Required corpus for nearby assumptions. Your current inputs are highlighted.</p>
+        <div class="tablewrap"><table id="sens"></table></div>
+      </section>
+
+      <section class="card">
+        <details class="sched">
+          <summary>Yearly schedule</summary>
+          <div class="tablewrap"><table id="years"></table></div>
+        </details>
+      </section>
+      <p class="note">Each month the corpus earns the monthly return, then expenses and EMI are paid and additional income offsets withdrawals. Yearly and one-time spends are paid in December. The optional safety buffer is added to the calculated starting corpus. “Today's rupees” deflates each future amount using the inflation assumption from the current calendar year. Projection only; income is assumed to be received monthly and is not tax-adjusted.</p>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* ---------- calculation ---------- */
+// CALC-START
+function calc(p, detail) {
+  const errors = [];
+  if (!Number.isInteger(p.start) || !Number.isInteger(p.end)) errors.push("Enter whole years for the first and last withdrawal year.");
+  else if (p.start > p.end) errors.push("The first withdrawal year must not be after the last.");
+  if (p.expense < 0 || p.emi < 0) errors.push("Expense and EMI cannot be negative.");
+  if (p.buffer < 0 || p.buffer > 100) errors.push("Safety buffer must be between 0% and 100%.");
+  if (p.ret <= -1 || p.infl <= -1) errors.push("Rates must be above −100%.");
+  p.incomes.forEach(x => {
+    if (x.amount < 0) errors.push("Income amounts cannot be negative.");
+    if (x.amount > 0 && (!Number.isInteger(x.start) || !Number.isInteger(x.end))) errors.push("Enter whole start and end years for each income stream.");
+    if (x.start > x.end) errors.push("An income stream has a start year after its end year.");
+    if (x.growth <= -1) errors.push("Income growth must be above −100%.");
+  });
+  if (p.loanEnd !== 0 && p.loanEnd < p.start) errors.push("The last EMI year cannot be before the first withdrawal year.");
+  p.lumps.forEach(l => { if (l.amount < 0) errors.push("One-time spends cannot be negative."); });
+  p.buckets.forEach(b => {
+    if (b.amount < 0) errors.push("Yearly spends cannot be negative.");
+    if (b.start > b.end) errors.push("“" + (b.name || "Yearly spend") + "” has a first year after its last year.");
+  });
+  if (errors.length) return { errors };
+
+  const rate = r => p.mode === "eff" ? Math.pow(1 + r, 1 / 12) - 1 : r / 12;
+  const mRet = rate(p.ret), mInf = rate(p.infl);
+  const years = p.end - p.start + 1, months = years * 12;
+  const extra = p.inflToStart ? Math.max(0, p.start - p.baseYear) * 12 : 0;
+  const lumpByYear = {};
+  p.lumps.forEach(l => { lumpByYear[l.year] = (lumpByYear[l.year] || 0) + l.amount; });
+
+  const keys = ["living", "emi"].concat(p.buckets.map((b, i) => "b" + i), ["lump"], p.incomes.map((x, i) => "income" + i));
+  const req = {}, nominal = {};
+  keys.forEach(k => { req[k] = 0; nominal[k] = 0; });
+  const yearly = [];
+  if (detail) for (let i = 0; i < years; i++) yearly.push({ year: p.start + i, living: 0, emi: 0, annual: 0, lump: 0, income: 0, total: 0, startCorpus: 0 });
+
+  for (let month = months; month >= 1; month--) {
+    const yi = Math.floor((month - 1) / 12), curr = p.start + yi;
+    const w = {};
+    w.living = p.expense * Math.pow(1 + mInf, month - 1 + extra);
+    w.emi = (p.loanEnd !== 0 && curr <= p.loanEnd) ? p.emi : 0;
+    let annual = 0;
+    p.buckets.forEach((b, i) => { const a = (month % 12 === 0 && b.start <= curr && curr <= b.end) ? b.amount : 0; w["b" + i] = a; annual += a; });
+    w.lump = month % 12 === 0 ? (lumpByYear[curr] || 0) : 0;
+    p.incomes.forEach((x, i) => {
+      const active = curr >= x.start && curr <= x.end;
+      w["income" + i] = active ? -x.amount * Math.pow(1 + x.growth, curr - x.start) : 0;
+    });
+    let sum = 0;
+    for (const k of keys) {
+      req[k] = (req[k] + w[k]) / (1 + mRet);
+      nominal[k] += w[k];
+      sum += req[k];
+    }
+    if (detail) {
+      const y = yearly[yi];
+      y.living += w.living; y.emi += w.emi; y.lump += w.lump; y.annual += annual;
+      y.income += keys.filter(k => k.startsWith("income")).reduce((a, k) => a - w[k], 0);
+      y.total += w.living + w.emi + w.lump + annual + keys.filter(k => k.startsWith("income")).reduce((a, k) => a + w[k], 0);
+      if ((month - 1) % 12 === 0) y.startCorpus = Math.max(0, sum);
+    }
+  }
+  const required = Math.max(0, keys.reduce((a, k) => a + req[k], 0));
+  return { errors, required, req, nominal, keys, years, yearly };
+}
+// CALC-END
+
+/* ---------- state and local scenario storage ---------- */
+const BASE_YEAR = new Date().getFullYear();
+const BASE_MONTH = new Date().getMonth() + 1;
+const BLANK = {
+  expense: "", infl: "", ret: "", start: "", end: "", buffer: "0",
+  emi: "", loanEnd: "",
+  sections: { loan: false, incomes: false, buckets: false, lumps: false },
+  mode: "simple", inflToStart: false, realValues: false,
+  incomes: [], buckets: [], lumps: []
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let S = clone(BLANK);
+try { const legacy = JSON.parse(localStorage.getItem("corpus-runway-v2") || "null"); if (legacy && typeof legacy === "object") S = Object.assign(clone(BLANK), legacy); } catch (e) {}
+S.sections = Object.assign({}, BLANK.sections, S.sections || {});
+if (!Array.isArray(S.buckets)) S.buckets = [];
+if (!Array.isArray(S.lumps)) S.lumps = [];
+
+const DB_NAME = "corpus-runway-db";
+const DB_VERSION = 1;
+const STORE = "scenarios";
+let db = null;
+let activeScenarioId = null;
+let saveTimer = null;
+let storageReady = false;
+let scenarios = [];
+
+// Shared status message used by local storage and scenario actions.
+function setAccountStatus(message) {
+  const status = document.getElementById("accountStatus");
+  if (status) status.textContent = String(message || "");
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error("IndexedDB is not available in this browser."));
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE)) {
+        const store = database.createObjectStore(STORE, { keyPath: "id" });
+        store.createIndex("updatedAt", "updatedAt", { unique: false });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open local database."));
+  });
+}
+function storeRequest(mode, operation) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, mode);
+    const request = operation(tx.objectStore(STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Database transaction failed."));
+  });
+}
+const getAllScenarios = () => storeRequest("readonly", store => store.getAll());
+const putScenario = scenario => storeRequest("readwrite", store => store.put(scenario));
+const deleteScenarioRecord = id => storeRequest("readwrite", store => store.delete(id));
+function normalizeState(value) {
+  const state = Object.assign(clone(BLANK), value && typeof value === "object" ? value : {});
+  state.sections = Object.assign({}, BLANK.sections, state.sections || {});
+  if (!Array.isArray(state.incomes)) state.incomes = [];
+  if (!Array.isArray(state.buckets)) state.buckets = [];
+  if (!Array.isArray(state.lumps)) state.lumps = [];
+  return state;
+}
+function scenarioNameFromState(state) {
+  return state.start ? "Retirement plan " + state.start : "My retirement plan";
+}
+function refreshScenarioPicker() {
+  const select = document.getElementById("scenarioSelect");
+  if (!select) return;
+  select.innerHTML = scenarios.slice().sort((a,b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
+    .map(item => `<option value="${esc(item.id)}">${esc(item.name || "Untitled scenario")}</option>`).join("");
+  select.value = activeScenarioId || "";
+  renderScenarioComparison();
+  ["renameScenario", "duplicateScenario", "deleteScenario", "exportScenarios"].forEach(id => { const node = document.getElementById(id); if (node) node.disabled = !scenarios.length; });
+}
+
+function renderScenarioComparison() {
+  const table = document.getElementById("scenarioComparison");
+  if (!table) return;
+  const rows = scenarios.map(item => {
+    const st = normalizeState(item.data), missing = REQUIRED.some(r => blank(st[r[0]]));
+    if (missing) return { name:item.name, status:"Incomplete", target:null, years:"–", buffer:num(st.buffer) };
+    const q = calc(params(st), false);
+    return q.errors.length ? { name:item.name, status:"Check inputs", target:null, years:"–", buffer:num(st.buffer) } : { name:item.name, status:"Ready", target:q.required*(1+num(st.buffer)/100), years:yr(st.end)-yr(st.start)+1, buffer:num(st.buffer) };
+  });
+  if (!rows.length) { table.innerHTML = "<tbody><tr><td>Create or save a scenario to compare it here.</td></tr></tbody>"; return; }
+  table.innerHTML = `<thead><tr><th>Scenario</th><th>Retirement period</th><th>Safety buffer</th><th>Corpus target</th><th>Status</th></tr></thead><tbody>` + rows.map(x => `<tr><td>${esc(x.name)}</td><td>${x.years === "–" ? "–" : x.years + " years"}</td><td>${x.buffer}%</td><td>${x.target === null ? "–" : words(x.target)}</td><td>${x.status}</td></tr>`).join("") + "</tbody>";
+}
+
+async function saveActiveScenario() {
+  if (!storageReady || !db || !activeScenarioId) return;
+  const item = scenarios.find(x => x.id === activeScenarioId);
+  if (!item) return;
+  item.data = clone(S);
+  item.updatedAt = new Date().toISOString();
+  try {
+    await putScenario(item);
+    setAccountStatus("Saved on this device · " + item.name);
+    refreshScenarioPicker();
+  } catch (error) {
+    console.error("Corpus Runway local save failed:", error);
+    setAccountStatus("Could not save locally · export a backup");
+  }
+}
+function scheduleLocalSave() {
+  if (!storageReady || !activeScenarioId) return;
+  setAccountStatus("Saving changes…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveActiveScenario, 350);
+}
+async function initializeStorage() {
+  try {
+    db = await openDatabase();
+    scenarios = await getAllScenarios();
+    if (!scenarios.length) {
+      // Migrate the previous single-plan localStorage save without deleting it.
+      const first = { id: crypto.randomUUID ? crypto.randomUUID() : "scenario-" + Date.now(), name: scenarioNameFromState(S), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), data: clone(S) };
+      await putScenario(first);
+      scenarios = [first];
+    }
+    scenarios = scenarios.map(x => ({ ...x, data: normalizeState(x.data) }));
+    activeScenarioId = scenarios.slice().sort((a,b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0].id;
+    const active = scenarios.find(x => x.id === activeScenarioId);
+    S = normalizeState(active.data);
+    storageReady = true;
+    fillScalars(); renderLists(); syncSections(); render(); refreshScenarioPicker();
+    setAccountStatus("Saved on this device · " + active.name);
+  } catch (error) {
+    console.error("IndexedDB initialization failed:", error);
+    setAccountStatus("Local database unavailable · browser storage may be disabled");
+  }
+}
+async function switchScenario(id) {
+  if (!id || id === activeScenarioId) return;
+  clearTimeout(saveTimer);
+  await saveActiveScenario();
+  const item = scenarios.find(x => x.id === id);
+  if (!item) return;
+  activeScenarioId = id;
+  S = normalizeState(item.data);
+  fillScalars(); renderLists(); syncSections(); render(); refreshScenarioPicker();
+  setAccountStatus("Loaded · " + item.name);
+}
+async function createScenario(name, data = BLANK) {
+  clearTimeout(saveTimer);
+  await saveActiveScenario();
+  const now = new Date().toISOString();
+  const item = { id: crypto.randomUUID ? crypto.randomUUID() : "scenario-" + Date.now() + "-" + Math.random().toString(16).slice(2), name: name || "New scenario", createdAt: now, updatedAt: now, data: normalizeState(data) };
+  await putScenario(item);
+  scenarios.push(item); activeScenarioId = item.id; S = normalizeState(item.data);
+  fillScalars(); renderLists(); syncSections(); render(); refreshScenarioPicker();
+  setAccountStatus("Created · " + item.name);
+}
+
+let chartMode = "corpus";
+let R = null;
+
+const el = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const yr = v => { const s = String(v).trim(); return /^-?\d+$/.test(s) ? parseInt(s, 10) : NaN; };
+const blank = v => String(v).trim() === "";
+
+/* ---------- formatting ---------- */
+const inr = v => (v < 0 ? "−" : "") + "₹" + Math.round(Math.abs(v)).toLocaleString("en-IN");
+const trim = n => (Math.round(n * 100) / 100).toString();
+function words(v) {
+  const a = Math.abs(v), s = v < 0 ? "−" : "";
+  if (a >= 1e7) return s + "₹" + trim(a / 1e7) + " crore";
+  if (a >= 1e5) return s + "₹" + trim(a / 1e5) + " lakh";
+  return s + "₹" + Math.round(a).toLocaleString("en-IN");
+}
+function short(v) {
+  if (v === 0) return "0";
+  if (v >= 1e7) return trim(v / 1e7) + " Cr";
+  if (v >= 1e5) return trim(v / 1e5) + " L";
+  return trim(v / 1e3) + "K";
+}
+
+/* ---------- state to calc params ---------- */
+function params(state = S) {
+  return {
+    expense: num(state.expense), infl: num(state.infl) / 100, ret: num(state.ret) / 100, buffer: num(state.buffer) / 100,
+    start: yr(state.start), end: yr(state.end),
+    loanOn: !!state.sections.loan,
+    emi: state.sections.loan ? num(state.emi) : 0, loanEnd: state.sections.loan ? (yr(state.loanEnd) || 0) : 0,
+    mode: state.mode, inflToStart: !!state.inflToStart, baseYear: BASE_YEAR, baseMonth: BASE_MONTH,
+    incomes: state.sections.incomes ? state.incomes.map(x => ({ name:x.name, amount:num(x.amount), start:yr(x.start), end:yr(x.end), growth:num(x.growth)/100 })) : [],
+    buckets: state.sections.buckets ? state.buckets.map(b => ({ name: b.name, amount: num(b.amount), start: yr(b.start), end: yr(b.end) })) : [],
+    lumps: state.sections.lumps ? state.lumps.map(l => ({ year: yr(l.year), amount: num(l.amount) })) : []
+  };
+}
+
+/* ---------- render ---------- */
+const REQUIRED = [["expense", "monthly expense"], ["infl", "inflation"], ["ret", "return on corpus"], ["start", "first withdrawal year"], ["end", "last withdrawal year"]];
+function render() {
+  const p = params();
+  const missing = REQUIRED.filter(r => blank(S[r[0]])).map(r => r[1]);
+  el("realValues").checked = !!S.realValues;
+  if (missing.length) {
+    R = { errors: ["incomplete"] };
+    renderIdle(missing);
+  } else {
+    R = calc(p, true);
+    R.p = p;
+    renderVerdict(p, R);
+  }
+  const ok = !R.errors.length;
+  document.querySelectorAll(".results > section, .results > .note").forEach(s => { s.hidden = !ok; });
+  if (ok) { renderChart(); renderBreakdown(p, R); renderSens(p); renderYears(p, R); }
+  document.querySelectorAll("[data-h]").forEach(h => { const v = S[h.dataset.h]; h.textContent = blank(v) ? "" : words(num(v)); });
+  scheduleLocalSave();
+}
+
+function renderIdle(missing) {
+  el("verdict").innerHTML = `<div><span class="pill">Corpus needed</span>
+    <p class="big idle">Fill in the basics to see your number</p></div>
+    <div><div class="note">Still needed in “Spending and returns”:</div><ul class="steps">${missing.map(m => `<li>${esc(m)}</li>`).join("")}</ul></div>
+    <div class="note">Then add a loan, yearly spends or one-time spends under “Also include” if they apply to you.</div>`;
+}
+
+function warnings(p) {
+  const w = [];
+  if (!Number.isInteger(p.start) || !Number.isInteger(p.end) || p.start > p.end) return w;
+  if (p.loanOn && p.emi > 0 && p.loanEnd === 0) w.push("Enter the last EMI year, otherwise the loan is left out.");
+  p.buckets.forEach(b => {
+    if (!Number.isInteger(b.start) || !Number.isInteger(b.end) || !(b.amount > 0)) return;
+    const label = (b.name || "Yearly spend") + " " + b.start + "–" + b.end;
+    if (b.end < p.start || b.start > p.end) w.push(label + " falls outside " + p.start + "–" + p.end + " and is ignored.");
+    else if (b.start < p.start) w.push(label + ": years before " + p.start + " are ignored.");
+    else if (b.end > p.end) w.push(label + ": years after " + p.end + " are ignored.");
+  });
+  p.lumps.forEach(l => { if (Number.isInteger(l.year) && l.amount > 0 && (l.year < p.start || l.year > p.end)) w.push("The " + words(l.amount) + " one-time spend in " + l.year + " is outside " + p.start + "–" + p.end + " and is ignored."); });
+  p.incomes.forEach(x => { if (x.amount > 0 && (x.end < p.start || x.start > p.end)) w.push((x.name || "Additional income") + " falls outside the retirement period and is ignored."); });
+  return w;
+}
+
+function renderVerdict(p, r) {
+  const v = el("verdict");
+  if (r.errors.length) {
+    v.innerHTML = `<div><span class="pill no">Check inputs</span><ul class="errs">${r.errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
+    return;
+  }
+  const grossSpent = r.keys.filter(k => !k.startsWith("income")).reduce((a, k) => a + r.nominal[k], 0);
+  const incomeTotal = r.keys.filter(k => k.startsWith("income")).reduce((a, k) => a - r.nominal[k], 0);
+  const target = r.required * (1 + p.buffer);
+  const first = r.yearly[0].total;
+  const realTarget = target / Math.pow(1 + p.infl, Math.max(0, p.start - BASE_YEAR));
+  const w = warnings(p);
+  el("printSummary").innerHTML = `<h2>Plan assumptions</h2><p>Monthly expenses today: ${inr(p.expense)} · Inflation: ${(p.infl*100).toFixed(2)}% · Return: ${(p.ret*100).toFixed(2)}% · Safety buffer: ${(p.buffer*100).toFixed(1)}%</p><p>Withdrawal period: ${p.start}–${p.end} · Additional income streams: ${p.incomes.length}</p>`;
+  v.innerHTML = `<div><span class="pill">Corpus needed${p.buffer ? " · incl. buffer" : ""}</span>
+    <p class="big">${words(target)} <small>${inr(target)} target at the start of ${p.start} · base requirement ${words(r.required)}</small></p>
+    <div class="note">Equivalent purchasing power today: <b>${words(realTarget)}</b></div></div>
+    <div class="facts">
+      <div class="fact"><b>${r.years} years</b><span>${p.start} to ${p.end}</span></div>
+      <div class="fact"><b>${inr(grossSpent)}</b><span>total expenses, future rupees</span></div>
+      <div class="fact"><b>${inr(incomeTotal)}</b><span>income over retirement</span></div>
+      <div class="fact"><b>${inr(first)}</b><span>net withdrawals in ${p.start}</span></div>
+      <div class="fact"><b>${p.expense > 0 ? trim(r.required / (p.expense * 12)) + "×" : "–"}</b><span>yearly living expense</span></div>
+    </div>` + (w.length ? `<ul class="warns">${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
+}
+
+/* chart */
+function niceStep(max, n) {
+  const raw = max / n, pow = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / pow;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+}
+const SEGS = [["living", "Living expenses", "var(--c-living)"], ["emi", "Loan EMI", "var(--c-emi)"], ["annual", "Yearly spends", "var(--c-annual)"], ["lump", "One-time spends", "var(--c-lump)"]];
+let ctx = null;
+function renderChart() {
+  const r = R, p = r.p, n = r.years;
+  const W = 760, H = 320, L = 60, Rr = 16, T = 14, B = 30;
+  const corpus = chartMode === "corpus";
+  const real = !!S.realValues;
+  const deflate = (value, year) => real ? value / Math.pow(1 + p.infl, Math.max(0, year - BASE_YEAR)) : value;
+  const vals = corpus ? r.yearly.map(y => deflate(y.startCorpus, y.year)).concat([0]) : r.yearly.map(y => deflate(y.total, y.year));
+  const top = (Math.max.apply(null, vals) || 1) * 1.06;
+  const step = niceStep(top, 5), ymax = Math.ceil(top / step) * step;
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  const pw = W - L - Rr;
+  const xp = i => L + (i / n) * pw;
+  const xc = i => L + ((i + 0.5) / n) * pw;
+  let g = "";
+  for (let v = 0; v <= ymax + 1e-6; v += step) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+  const ys = [1, 2, 5, 10].find(k => n / k <= 8) || 10;
+  for (let i = 0; i <= (corpus ? n : n - 1); i += ys) {
+    const cx = corpus ? xp(i) : xc(i);
+    g += `<line x1="${cx}" x2="${cx}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--line)"/><text x="${cx}" y="${H - 10}" text-anchor="middle">${p.start + i}</text>`;
+  }
+  let body = "";
+  if (corpus) {
+    const pts = vals.map((v, i) => `${xp(i)},${y(v)}`).join(" ");
+    body = `<polygon points="${xp(0)},${y(0)} ${pts}" fill="var(--c-living)" fill-opacity="0.8"/><polyline points="${pts}" fill="none" stroke="var(--c-living)" stroke-width="2"/><circle cx="${xp(0)}" cy="${y(vals[0])}" r="4.5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>`;
+    el("legend").innerHTML = `<span><i style="background:var(--c-living)"></i>Corpus needed at the start of each year</span>`;
+  } else {
+    const bw = pw / n * 0.78;
+    r.yearly.forEach((d, i) => {
+      let base = 0;
+      SEGS.forEach(s => {
+        const val = deflate(d[s[0]], d.year); if (!val) return;
+        body += `<rect x="${xc(i) - bw / 2}" y="${y(base + val)}" width="${bw}" height="${Math.max(0, y(base) - y(base + val))}" fill="${s[2]}"/>`;
+        base += val;
+      });
+    });
+    el("legend").innerHTML = SEGS.map(s => `<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join("");
+  }
+  el("chart").innerHTML = g + body + `<line id="cur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/><rect x="${L}" y="${T}" width="${pw}" height="${H - T - B}" fill="transparent"/>`;
+  ctx = { corpus, n, L, pw, W, xp, xc, vals };
+  el("readout").textContent = corpus ? "Move over the chart to read a year." : "Move over the chart to read a year.";
+  if (real) el("readout").textContent += " Values shown in today's rupees."; else el("readout").textContent += " Amounts are in future rupees.";
+}
+function hover(e) {
+  if (!ctx || !R || R.errors.length) return;
+  const rect = el("chart").getBoundingClientRect(), px = (e.clientX - rect.left) * (ctx.W / rect.width);
+  const f = (px - ctx.L) / ctx.pw;
+  const p = R.p, n = ctx.n;
+  let i, cx;
+  if (ctx.corpus) { i = Math.max(0, Math.min(n, Math.round(f * n))); cx = ctx.xp(i); }
+  else { i = Math.max(0, Math.min(n - 1, Math.floor(f * n))); cx = ctx.xc(i); }
+  const c = el("cur"); c.setAttribute("x1", cx); c.setAttribute("x2", cx); c.setAttribute("visibility", "visible");
+  if (ctx.corpus) {
+    el("readout").innerHTML = i < n
+      ? `<b>Start of ${p.start + i}</b> · need <b>${inr(ctx.vals[i])}</b> · spend that year <b>${inr(S.realValues ? R.yearly[i].total / Math.pow(1 + p.infl, Math.max(0, p.start + i - BASE_YEAR)) : R.yearly[i].total)}</b>`
+      : `<b>End of ${p.end}</b> · corpus <b>₹0</b>`;
+  } else {
+    const d = R.yearly[i];
+    const factor = S.realValues ? Math.pow(1 + p.infl, Math.max(0, d.year - BASE_YEAR)) : 1;
+    el("readout").innerHTML = `<b>${d.year}</b> · net withdrawals <b>${inr(d.total / factor)}</b><br>Living ${inr(d.living / factor)} · EMI ${inr(d.emi / factor)} · Yearly ${inr(d.annual / factor)} · One-time ${inr(d.lump / factor)} · Income ${inr(d.income / factor)}`;
+  }
+}
+const chartEl = el("chart");
+chartEl.addEventListener("pointermove", hover);
+chartEl.addEventListener("pointerdown", hover);
+chartEl.addEventListener("pointerleave", () => { const c = el("cur"); if (c) c.setAttribute("visibility", "hidden"); });
+
+/* breakdown */
+function renderBreakdown(p, r) {
+  const rows = [["Living expenses", "var(--c-living)", "living"]];
+  if (r.nominal.emi > 0) rows.push(["Loan EMI to " + p.loanEnd, "var(--c-emi)", "emi"]);
+  p.buckets.forEach((b, i) => { if (r.nominal["b" + i] > 0) rows.push([(b.name || "Yearly spend") + " " + b.start + "–" + b.end, "var(--c-annual)", "b" + i]); });
+  if (r.nominal.lump > 0) rows.push(["One-time spends", "var(--c-lump)", "lump"]);
+  const grossCorpusDemand = rows.reduce((a,x) => a + Math.max(0,r.req[x[2]]), 0) || 1;
+  const incomeRows = p.incomes.map((x,i) => r.nominal["income"+i] < 0 ? `<tr><td><span class="dot" style="background:var(--c-living)"></span>${esc(x.name || "Additional income")}</td><td>${inr(r.req["income"+i])}</td><td>Offset</td><td>${inr(r.nominal["income"+i])}</td></tr>` : "").join("");
+  el("split").innerHTML = rows.map(x => `<div style="width:${Math.max(0,r.req[x[2]]) / grossCorpusDemand * 100}%;background:${x[1]}"></div>`).join("");
+  el("breakdown").innerHTML = `<thead><tr><th>Spend / income</th><th>Corpus impact</th><th>Share</th><th>Cash flow</th></tr></thead><tbody>` +
+    rows.map(x => `<tr><td><span class="dot" style="background:${x[1]}"></span>${esc(x[0])}</td><td>${inr(r.req[x[2]])}</td><td>${(Math.max(0,r.req[x[2]]) / grossCorpusDemand * 100).toFixed(1)}%</td><td>${inr(r.nominal[x[2]])}</td></tr>`).join("") + incomeRows +
+    `</tbody><tfoot><tr><td>Net withdrawals</td><td>${inr(r.required)}</td><td>100%</td><td>${inr(r.keys.reduce((a, k) => a + r.nominal[k], 0))}</td></tr></tfoot>`;
+}
+
+/* sensitivity */
+function renderSens(p) {
+  const dR = [-0.02, -0.01, 0, 0.01, 0.02], dI = [-0.01, 0, 0.01, 0.02];
+  const pct = v => (Math.round(v * 10000) / 100) + "%";
+  let h = `<thead><tr><th class="corner">Return ↓ · Inflation →</th>${dI.map(d => `<th>${pct(p.infl + d)}</th>`).join("")}</tr></thead><tbody>`;
+  dR.forEach(a => {
+    h += `<tr><td>${pct(p.ret + a)}</td>` + dI.map(b => {
+      const q = Object.assign({}, p, { ret: p.ret + a, infl: p.infl + b });
+      const c = calc(q, false);
+      return `<td class="${a === 0 && b === 0 ? "base" : ""}">${c.errors.length ? "–" : words(c.required * (1 + p.buffer))}</td>`;
+    }).join("") + "</tr>";
+  });
+  el("sens").innerHTML = h + "</tbody>";
+}
+
+/* schedule */
+function renderYears(p, r) {
+  const real = !!S.realValues;
+  const fmt = (v, year) => inr(real ? v / Math.pow(1 + p.infl, Math.max(0, year - BASE_YEAR)) : v);
+  el("years").innerHTML = `<thead><tr><th>Year</th><th>Living</th><th>EMI</th><th>Yearly</th><th>One-time</th><th>Income</th><th>Net withdrawals</th><th>Corpus needed at start</th></tr></thead><tbody>` +
+    r.yearly.map(d => `<tr><td>${d.year}</td><td>${fmt(d.living,d.year)}</td><td>${fmt(d.emi,d.year)}</td><td>${fmt(d.annual,d.year)}</td><td>${fmt(d.lump,d.year)}</td><td>${fmt(d.income,d.year)}</td><td>${fmt(d.total,d.year)}</td><td>${fmt(d.startCorpus,d.year)}</td></tr>`).join("") + "</tbody>";
+}
+
+/* ---------- repeating rows ---------- */
+function renderLists() {
+  el("incomes").innerHTML = S.incomes.map((x, i) => `<div class="item">
+    <div class="top"><div class="inp"><input aria-label="Income source" data-list="incomes" data-i="${i}" data-f="name" type="text" value="${esc(x.name)}" placeholder="e.g. Rental income"></div><button type="button" class="x" data-del="incomes" data-i="${i}">Remove</button></div>
+    <div class="row3">
+      <div class="f"><span class="cap">Monthly income</span><div class="inp"><span>₹</span><input aria-label="Monthly income" data-list="incomes" data-i="${i}" data-f="amount" type="number" min="0" step="1000" value="${esc(x.amount)}" placeholder="30000"></div></div>
+      <div class="f"><span class="cap">From year</span><div class="inp"><input aria-label="Income start year" data-list="incomes" data-i="${i}" data-f="start" type="number" value="${esc(x.start)}" placeholder="2030"></div></div>
+      <div class="f"><span class="cap">To year</span><div class="inp"><input aria-label="Income end year" data-list="incomes" data-i="${i}" data-f="end" type="number" value="${esc(x.end)}" placeholder="2045"></div></div>
+    </div>
+    <div class="f"><span class="cap">Annual income growth (%)</span><div class="inp"><input aria-label="Annual income growth" data-list="incomes" data-i="${i}" data-f="growth" type="number" step="0.25" value="${esc(x.growth)}" placeholder="0"></div></div>
+  </div>`).join("");
+  el("buckets").innerHTML = S.buckets.map((b, i) => `<div class="item">
+    <div class="top"><div class="inp"><input aria-label="Name" data-list="buckets" data-i="${i}" data-f="name" type="text" value="${esc(b.name)}" placeholder="Name, e.g. School fees"></div><button type="button" class="x" data-del="buckets" data-i="${i}" aria-label="Remove ${esc(b.name || "yearly spend")}">Remove</button></div>
+    <div class="row3">
+      <div class="f"><span class="cap">Per year</span><div class="inp"><span>₹</span><input aria-label="Amount per year" data-list="buckets" data-i="${i}" data-f="amount" type="number" step="10000" min="0" inputmode="decimal" value="${esc(b.amount)}" placeholder="150000"></div></div>
+      <div class="f"><span class="cap">From</span><div class="inp"><input aria-label="First year" data-list="buckets" data-i="${i}" data-f="start" type="number" step="1" inputmode="numeric" value="${esc(b.start)}" placeholder="2030"></div></div>
+      <div class="f"><span class="cap">To</span><div class="inp"><input aria-label="Last year" data-list="buckets" data-i="${i}" data-f="end" type="number" step="1" inputmode="numeric" value="${esc(b.end)}" placeholder="2040"></div></div>
+    </div></div>`).join("");
+  el("lumps").innerHTML = S.lumps.map((l, i) => `<div class="item">
+    <div class="f"><span class="cap">Name</span><div class="inp"><input aria-label="One-time spend name" data-list="lumps" data-i="${i}" data-f="name" type="text" value="${esc(l.name || "")}" placeholder="e.g. Home renovation, car purchase"></div></div>
+    <div class="row2b">
+      <div class="f"><span class="cap">Year</span><div class="inp"><input aria-label="Year" data-list="lumps" data-i="${i}" data-f="year" type="number" step="1" inputmode="numeric" value="${esc(l.year)}" placeholder="2040"></div></div>
+      <div class="f"><span class="cap">Amount</span><div class="inp"><span>₹</span><input aria-label="Amount" data-list="lumps" data-i="${i}" data-f="amount" type="number" step="100000" min="0" inputmode="decimal" value="${esc(l.amount)}" placeholder="1000000"></div></div>
+    </div><div class="top"><span class="hint">${blank(l.amount) ? "" : words(num(l.amount))}</span><button type="button" class="x" data-del="lumps" data-i="${i}" aria-label="Remove ${esc(l.name || "one-time spend")}">Remove</button></div></div>`).join("");
+}
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.list) {
+    S[t.dataset.list][+t.dataset.i][t.dataset.f] = t.value;
+    if (t.dataset.list === "lumps" && t.dataset.f === "amount") { const h = t.closest(".item").querySelector(".hint"); if (h) h.textContent = blank(t.value) ? "" : words(num(t.value)); }
+    render();
+  } else if (t.dataset.k) {
+    S[t.dataset.k] = t.type === "checkbox" ? t.checked : t.value;
+    render();
+  }
+});
+
+/* ---------- optional sections ---------- */
+const SECS = [
+  ["loan", "Loan EMI", "A monthly loan payment that runs past your first withdrawal year."],
+  ["incomes", "Additional income", "Recurring income that reduces the corpus you need."],
+  ["buckets", "Yearly spends", "Costs that repeat every year, like school fees or a holiday."],
+  ["lumps", "One-time spends", "Single large costs, like a wedding or a house repair."]
+];
+function syncSections() {
+  SECS.forEach(s => { const f = document.querySelector('[data-sec="' + s[0] + '"]'); if (f) f.hidden = !S.sections[s[0]]; });
+  const off = SECS.filter(s => !S.sections[s[0]]);
+  el("addbar").hidden = off.length === 0;
+  el("chips").innerHTML = off.map(s => `<div class="addrow"><div><b>${s[1]}</b><span>${s[2]}</span></div><button type="button" data-add="${s[0]}">Add</button></div>`).join("");
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.del) { S[t.dataset.del].splice(+t.dataset.i, 1); renderLists(); render(); }
+  if (t.dataset.add) {
+    const k = t.dataset.add;
+    S.sections[k] = true;
+    if (k === "incomes" && !S.incomes.length) S.incomes.push({ name:"", amount:"", start:"", end:"", growth:"0" });
+    if (k === "buckets" && !S.buckets.length) S.buckets.push({ name: "", amount: "", start: "", end: "" });
+    if (k === "lumps" && !S.lumps.length) S.lumps.push({ name: "", year: "", amount: "" });
+    renderLists(); syncSections(); render();
+    const f = document.querySelector('[data-sec="' + k + '"] input'); if (f) f.focus();
+  }
+  if (t.dataset.rm) { S.sections[t.dataset.rm] = false; syncSections(); render(); }
+});
+el("addIncome").addEventListener("click", () => { S.incomes.push({ name:"", amount:"", start:"", end:"", growth:"0" }); renderLists(); render(); });
+el("addBucket").addEventListener("click", () => { S.buckets.push({ name: "", amount: "", start: "", end: "" }); renderLists(); render(); });
+el("addLump").addEventListener("click", () => { S.lumps.push({ name: "", year: "", amount: "" }); renderLists(); render(); });
+el("form").addEventListener("submit", e => e.preventDefault());
+
+function setMode(m) {
+  chartMode = m;
+  el("mCorpus").setAttribute("aria-pressed", m === "corpus"); el("mSpend").setAttribute("aria-pressed", m === "spend");
+  if (R && !R.errors.length) renderChart();
+}
+el("mCorpus").addEventListener("click", () => setMode("corpus"));
+el("mSpend").addEventListener("click", () => setMode("spend"));
+el("realValues").addEventListener("change", e => { S.realValues = e.target.checked; render(); });
+el("printReport").addEventListener("click", () => { if (R && !R.errors.length) window.print(); else alert("Complete the required inputs before exporting the report."); });
+function fillScalars() {
+  document.querySelectorAll("[data-k]").forEach(i => { if (i.type === "checkbox") i.checked = !!S[i.dataset.k]; else i.value = S[i.dataset.k]; });
+}
+el("reset").addEventListener("click", () => { S = clone(BLANK); fillScalars(); renderLists(); syncSections(); render(); });
+fillScalars(); renderLists(); syncSections(); render();
+
+el("scenarioSelect").addEventListener("change", e => switchScenario(e.target.value));
+el("newScenario").addEventListener("click", () => {
+  const name = prompt("Name this retirement scenario:", "New retirement scenario");
+  if (name && name.trim()) createScenario(name.trim(), BLANK).catch(err => alert("Could not create scenario: " + err.message));
+});
+el("renameScenario").addEventListener("click", async () => {
+  const item = scenarios.find(x => x.id === activeScenarioId); if (!item) return;
+  const name = prompt("Rename scenario:", item.name); if (!name || !name.trim()) return;
+  item.name = name.trim(); item.updatedAt = new Date().toISOString();
+  await putScenario(item); refreshScenarioPicker(); setAccountStatus("Renamed · " + item.name);
+});
+el("duplicateScenario").addEventListener("click", () => {
+  const item = scenarios.find(x => x.id === activeScenarioId); if (!item) return;
+  const name = prompt("Name the duplicate:", item.name + " (copy)");
+  if (name && name.trim()) createScenario(name.trim(), item.data).catch(err => alert("Could not duplicate scenario: " + err.message));
+});
+el("deleteScenario").addEventListener("click", async () => {
+  const item = scenarios.find(x => x.id === activeScenarioId); if (!item) return;
+  if (scenarios.length === 1) { alert("Keep at least one scenario. You can clear its fields instead."); return; }
+  if (!confirm(`Delete “${item.name}”? This cannot be undone.`)) return;
+  await deleteScenarioRecord(item.id); scenarios = scenarios.filter(x => x.id !== item.id);
+  const next = scenarios.slice().sort((a,b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+  activeScenarioId = next.id; S = normalizeState(next.data);
+  fillScalars(); renderLists(); syncSections(); render(); refreshScenarioPicker();
+  setAccountStatus("Deleted scenario · loaded " + next.name);
+});
+el("exportScenarios").addEventListener("click", async () => {
+  clearTimeout(saveTimer); await saveActiveScenario();
+  const payload = { format: "corpus-runway-backup", version: 1, exportedAt: new Date().toISOString(), scenarios };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob); const a = document.createElement("a");
+  a.href = url; a.download = "corpus-runway-backup-" + new Date().toISOString().slice(0,10) + ".json"; a.click(); URL.revokeObjectURL(url);
+});
+el("importScenarios").addEventListener("click", () => el("importFile").click());
+el("importFile").addEventListener("change", async e => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (backup.format !== "corpus-runway-backup" || !Array.isArray(backup.scenarios)) throw new Error("This is not a Corpus Runway backup file.");
+    if (!confirm(`Import ${backup.scenarios.length} scenario(s)? Existing scenarios will be kept.`)) return;
+    for (const source of backup.scenarios) {
+      const now = new Date().toISOString();
+      const item = { id: "scenario-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random()), name: String(source.name || "Imported scenario"), createdAt: now, updatedAt: now, data: normalizeState(source.data) };
+      await putScenario(item); scenarios.push(item);
+    }
+    const latest = scenarios[scenarios.length - 1]; activeScenarioId = latest.id; S = normalizeState(latest.data);
+    fillScalars(); renderLists(); syncSections(); render(); refreshScenarioPicker();
+    setAccountStatus("Imported " + backup.scenarios.length + " scenario(s)");
+  } catch (error) { alert("Could not import backup: " + error.message); }
+  finally { e.target.value = ""; }
+});
+initializeStorage();
+</script>
+
+</body>
+</html>
