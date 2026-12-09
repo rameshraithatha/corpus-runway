@@ -236,7 +236,7 @@ details.sched[open] summary { margin-bottom: 12px; }
       </section>
 
       <section class="panel" data-sec="lumps" hidden>
-        <div class="phead"><div><h3>One-time spends</h3><p class="pd">Single large costs in a particular year, like a wedding or a house repair. Paid in December. Enter today's cost and set an optional inflation rate.</p></div><button type="button" class="rm" data-rm="lumps">Remove</button></div>
+        <div class="phead"><div><h3>One-time spends</h3><p class="pd">Single large costs in a particular year, like a wedding or a house repair. Paid in December. Amounts are not inflated.</p></div><button type="button" class="rm" data-rm="lumps">Remove</button></div>
         <div class="items" id="lumps"></div>
         <button type="button" class="add" id="addLump">+ Add another one-time spend</button>
       </section>
@@ -300,7 +300,7 @@ details.sched[open] summary { margin-bottom: 12px; }
           <div class="tablewrap"><table id="years"></table></div>
         </details>
       </section>
-      <p class="note">Each month the corpus earns the monthly return, then expenses and EMI are paid and additional income offsets withdrawals. Yearly and one-time spends are paid in December (with any item-specific inflation applied annually). The optional safety buffer is added to the calculated starting corpus. “Today's rupees” deflates each future amount using the inflation assumption from the current calendar year. Projection only; income is assumed to be received monthly and is not tax-adjusted.</p>
+      <p class="note">Each month the corpus earns the monthly return, then expenses and EMI are paid and additional income offsets withdrawals. Yearly and one-time spends are paid in December (with any yearly spend inflation applied annually). The optional safety buffer is added to the calculated starting corpus. “Today's rupees” deflates each future amount using the inflation assumption from the current calendar year. Projection only; income is assumed to be received monthly and is not tax-adjusted.</p>
     </div>
   </div>
 </div>
@@ -323,10 +323,7 @@ function calc(p, detail) {
     if (x.growth <= -1) errors.push("Income growth must be above −100%.");
   });
   if (p.loanEnd !== 0 && p.loanEnd < p.start) errors.push("The last EMI year cannot be before the first withdrawal year.");
-  p.lumps.forEach(l => {
-    if (l.amount < 0) errors.push("One-time spends cannot be negative.");
-    if (l.infl <= -1) errors.push("“" + (l.name || "One-time spend") + "” inflation must be above −100%.");
-  });
+  p.lumps.forEach(l => { if (l.amount < 0) errors.push("One-time spends cannot be negative."); });
   p.buckets.forEach(b => {
     if (b.amount < 0) errors.push("Yearly spends cannot be negative.");
     if (b.start > b.end) errors.push("“" + (b.name || "Yearly spend") + "” has a first year after its last year.");
@@ -339,11 +336,7 @@ function calc(p, detail) {
   const years = p.end - p.start + 1, months = years * 12;
   const extra = p.inflToStart ? Math.max(0, p.start - p.baseYear) * 12 : 0;
   const lumpByYear = {};
-  p.lumps.forEach(l => {
-    if (!Number.isInteger(l.year)) return;
-    const val = l.amount * Math.pow(1 + l.infl, Math.max(0, l.year - p.baseYear));
-    lumpByYear[l.year] = (lumpByYear[l.year] || 0) + val;
-  });
+  p.lumps.forEach(l => { lumpByYear[l.year] = (lumpByYear[l.year] || 0) + l.amount; });
 
   const keys = ["living", "emi"].concat(p.buckets.map((b, i) => "b" + i), ["lump"], p.incomes.map((x, i) => "income" + i));
   const req = {}, nominal = {};
@@ -452,7 +445,7 @@ function normalizeState(value) {
   if (!Array.isArray(state.buckets)) state.buckets = [];
   if (!Array.isArray(state.lumps)) state.lumps = [];
   state.buckets = state.buckets.map(b => Object.assign({ name: "", amount: "", start: "", end: "", infl: "0" }, b));
-  state.lumps = state.lumps.map(l => Object.assign({ name: "", year: "", amount: "", infl: "0" }, l));
+  state.lumps = state.lumps.map(l => Object.assign({ name: "", year: "", amount: "" }, l));
   return state;
 }
 function scenarioNameFromState(state) {
@@ -581,7 +574,7 @@ function params(state = S) {
     mode: state.mode, inflToStart: !!state.inflToStart, baseYear: BASE_YEAR, baseMonth: BASE_MONTH,
     incomes: state.sections.incomes ? state.incomes.map(x => ({ name:x.name, amount:num(x.amount), start:yr(x.start), end:yr(x.end), growth:num(x.growth)/100 })) : [],
     buckets: state.sections.buckets ? state.buckets.map(b => ({ name: b.name, amount: num(b.amount), start: yr(b.start), end: yr(b.end), infl: num(b.infl) / 100 })) : [],
-    lumps: state.sections.lumps ? state.lumps.map(l => ({ name: l.name, year: yr(l.year), amount: num(l.amount), infl: num(l.infl) / 100 })) : []
+    lumps: state.sections.lumps ? state.lumps.map(l => ({ year: yr(l.year), amount: num(l.amount) })) : []
   };
 }
 
@@ -785,12 +778,11 @@ function renderLists() {
     <div class="f"><span class="cap">Inflation / yr (%)</span><div class="inp"><input aria-label="Yearly spend inflation" data-list="buckets" data-i="${i}" data-f="infl" type="number" step="0.25" inputmode="decimal" value="${esc(b.infl)}" placeholder="0"></div></div>
   </div>`).join("");
   el("lumps").innerHTML = S.lumps.map((l, i) => `<div class="item">
-    <div class="top"><div class="inp"><input aria-label="One-time spend name" data-list="lumps" data-i="${i}" data-f="name" type="text" value="${esc(l.name || "")}" placeholder="e.g. Home renovation, car purchase"></div><button type="button" class="x" data-del="lumps" data-i="${i}" aria-label="Remove ${esc(l.name || "one-time spend")}">Remove</button></div>
-    <div class="row3">
-      <div class="f"><span class="cap">Amount</span><div class="inp"><span>₹</span><input aria-label="Amount" data-list="lumps" data-i="${i}" data-f="amount" type="number" step="100000" min="0" inputmode="decimal" value="${esc(l.amount)}" placeholder="1000000"></div></div>
+    <div class="f"><span class="cap">Name</span><div class="inp"><input aria-label="One-time spend name" data-list="lumps" data-i="${i}" data-f="name" type="text" value="${esc(l.name || "")}" placeholder="e.g. Home renovation, car purchase"></div></div>
+    <div class="row2b">
       <div class="f"><span class="cap">Year</span><div class="inp"><input aria-label="Year" data-list="lumps" data-i="${i}" data-f="year" type="number" step="1" inputmode="numeric" value="${esc(l.year)}" placeholder="2040"></div></div>
-      <div class="f"><span class="cap">Inflation / yr (%)</span><div class="inp"><input aria-label="One-time spend inflation" data-list="lumps" data-i="${i}" data-f="infl" type="number" step="0.25" inputmode="decimal" value="${esc(l.infl)}" placeholder="0"></div></div>
-    </div><div class="hint">${blank(l.amount) ? "" : words(num(l.amount))}</div></div>`).join("");
+      <div class="f"><span class="cap">Amount</span><div class="inp"><span>₹</span><input aria-label="Amount" data-list="lumps" data-i="${i}" data-f="amount" type="number" step="100000" min="0" inputmode="decimal" value="${esc(l.amount)}" placeholder="1000000"></div></div>
+    </div><div class="top"><span class="hint">${blank(l.amount) ? "" : words(num(l.amount))}</span><button type="button" class="x" data-del="lumps" data-i="${i}" aria-label="Remove ${esc(l.name || "one-time spend")}">Remove</button></div></div>`).join("");
 }
 document.addEventListener("input", e => {
   const t = e.target;
@@ -825,7 +817,7 @@ document.addEventListener("click", e => {
     S.sections[k] = true;
     if (k === "incomes" && !S.incomes.length) S.incomes.push({ name:"", amount:"", start:"", end:"", growth:"0" });
     if (k === "buckets" && !S.buckets.length) S.buckets.push({ name: "", amount: "", start: "", end: "", infl: "0" });
-    if (k === "lumps" && !S.lumps.length) S.lumps.push({ name: "", year: "", amount: "", infl: "0" });
+    if (k === "lumps" && !S.lumps.length) S.lumps.push({ name: "", year: "", amount: "" });
     renderLists(); syncSections(); render();
     const f = document.querySelector('[data-sec="' + k + '"] input'); if (f) f.focus();
   }
@@ -833,7 +825,7 @@ document.addEventListener("click", e => {
 });
 el("addIncome").addEventListener("click", () => { S.incomes.push({ name:"", amount:"", start:"", end:"", growth:"0" }); renderLists(); render(); });
 el("addBucket").addEventListener("click", () => { S.buckets.push({ name: "", amount: "", start: "", end: "", infl: "0" }); renderLists(); render(); });
-el("addLump").addEventListener("click", () => { S.lumps.push({ name: "", year: "", amount: "", infl: "0" }); renderLists(); render(); });
+el("addLump").addEventListener("click", () => { S.lumps.push({ name: "", year: "", amount: "" }); renderLists(); render(); });
 el("form").addEventListener("submit", e => e.preventDefault());
 
 function setMode(m) {
