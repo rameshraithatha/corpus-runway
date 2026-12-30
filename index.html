@@ -220,7 +220,7 @@ details.sched[open] summary { margin-bottom: 12px; }
   <div class="grid">
     <form class="inputs" id="form" autocomplete="off">
       <section class="panel">
-        <div class="phead"><div><h3>Spending and returns</h3><p class="pd">What you spend each month, and how your money grows.</p><div class="hint phase-range" id="baseRange"></div></div></div>
+        <div class="phead"><div><h3>Spending and returns</h3><p class="pd">What you spend each month, and how your money grows.</p><div class="hint phase-range" id="baseResult"></div></div></div>
         <div class="field"><label for="expense">Monthly expense today</label><div class="inp"><span>₹</span><input id="expense" data-k="expense" type="number" step="5000" min="0" inputmode="decimal" placeholder="e.g. 60000"></div><div class="hint" data-h="expense"></div></div>
         <div class="row2">
           <div class="field"><label for="infl">Inflation / yr</label><div class="inp"><input id="infl" data-k="infl" type="number" step="0.25" inputmode="decimal" placeholder="e.g. 6"><span class="after">%</span></div></div>
@@ -311,7 +311,7 @@ details.sched[open] summary { margin-bottom: 12px; }
 
       <section class="card">
         <h2 style="margin-bottom:4px">If returns or inflation differ</h2>
-        <p class="note" style="margin:0 0 12px">Required corpus for nearby assumptions. Your current inputs are highlighted. With added sections, the same change applies to every section; headings show the first one.</p>
+        <p class="note" style="margin:0 0 12px">Required corpus for nearby assumptions. Your current inputs are highlighted. The same change applies to every section; headings show the first one.</p>
         <div class="tablewrap"><table id="sens"></table></div>
       </section>
 
@@ -321,7 +321,7 @@ details.sched[open] summary { margin-bottom: 12px; }
           <div class="tablewrap"><table id="years"></table></div>
         </details>
       </section>
-      <p class="note">Added spending and returns sections each run from their start year until the next one begins; blank values carry over, and expenses are entered in the same today's-rupee terms as the first. Each month the corpus earns the monthly return, then expenses and EMI are paid and additional income offsets withdrawals. Yearly spends increase annually using each item’s own inflation rate from its first year; one-time spend amounts are used as entered for their selected year and are not inflated. Both are paid in December. The optional safety buffer is added to the calculated starting corpus. “Today's rupees” deflates each future amount using the inflation assumption from the current calendar year. Projection only; income is assumed to be received monthly and is not tax-adjusted.</p>
+      <p class="note">Each spending and returns section is calculated on its own years, inflation and return, and the amounts are added together at the earliest first year. Loans, yearly and one-time spends and income use the first section's return. Each month the corpus earns the monthly return, then expenses and EMI are paid and additional income offsets withdrawals. Yearly spends increase annually using each item’s own inflation rate from its first year; one-time spend amounts are used as entered for their selected year and are not inflated. Both are paid in December. The optional safety buffer is added to the calculated starting corpus. “Today's rupees” deflates each future amount using the inflation assumption from the current calendar year. Projection only; income is assumed to be received monthly and is not tax-adjusted.</p>
     </div>
   </div>
 </div>
@@ -330,31 +330,9 @@ details.sched[open] summary { margin-bottom: 12px; }
 <script>
 /* ---------- calculation ---------- */
 // CALC-START
-const phaseApplies = (p, x) => Number.isInteger(x.from) && x.from > p.start && x.from <= p.end;
-// The first section plus every added one, in year order. A blank value carries over from the section before.
-function resolvePhases(p) {
-  const out = [{ from: p.start, expense: p.expense, infl: p.infl, ret: p.ret }];
-  (p.phases || []).filter(x => phaseApplies(p, x)).sort((a, b) => a.from - b.from).forEach(x => {
-    const prev = out[out.length - 1];
-    out.push({ from: x.from, expense: x.expense === null ? prev.expense : x.expense, infl: x.infl === null ? prev.infl : x.infl, ret: x.ret === null ? prev.ret : x.ret });
-  });
-  return out;
-}
-// How much prices rise between BASE (today) and the given year.
-function priceFactor(p, year, baseYear) {
-  const segments = resolvePhases(p);
-  let f = 1;
-  for (let y = baseYear; y < year; y++) {
-    let infl = segments[0].infl;
-    for (const s of segments) if (s.from <= y) infl = s.infl;
-    f *= 1 + infl;
-  }
-  return f;
-}
 function calc(p, detail) {
   const errors = [];
   if (!Number.isInteger(p.start) || !Number.isInteger(p.end)) errors.push("Enter whole years for the first and last withdrawal year.");
-  else if (p.start > p.end) errors.push("The first withdrawal year must not be after the last.");
   if (p.expense < 0 || p.emi < 0) errors.push("Expense and EMI cannot be negative.");
   if (p.buffer < 0 || p.buffer > 100) errors.push("Safety buffer must be between 0% and 100%.");
   if (p.ret <= -1 || p.infl <= -1) errors.push("Rates must be above −100%.");
@@ -373,34 +351,33 @@ function calc(p, detail) {
   });
   const phases = p.phases || [];
   phases.forEach(x => {
-    if (x.expense !== null && x.expense < 0) errors.push("Expense in an added section cannot be negative.");
-    if ((x.ret !== null && x.ret <= -1) || (x.infl !== null && x.infl <= -1)) errors.push("Rates must be above −100%.");
+    if (x.expense < 0) errors.push("Expense in “" + x.label + "” cannot be negative.");
+    if (x.ret <= -1 || x.infl <= -1) errors.push("Rates must be above −100%.");
+    if (x.start > x.end) errors.push("“" + x.label + "” has a first year after its last year.");
   });
-  const froms = phases.filter(x => phaseApplies(p, x)).map(x => x.from);
-  if (new Set(froms).size !== froms.length) errors.push("Two spending and returns sections start in the same year.");
+  const base = p.base || { start: p.start, end: p.end };
+  if (base.start > base.end) errors.push("The first withdrawal year must not be after the last.");
   if (errors.length) return { errors };
 
   const rate = r => p.mode === "eff" ? Math.pow(1 + r, 1 / 12) - 1 : r / 12;
-  const segments = resolvePhases(p);
+  const mRet = rate(p.ret);
   const years = p.end - p.start + 1, months = years * 12;
-  const extra = p.inflToStart ? Math.max(0, p.start - p.baseYear) * 12 : 0;
-  // Price index per month: each month's inflation comes from the section covering that year.
-  const monthly = [];
-  let index = Math.pow(1 + rate(p.infl), extra);
-  for (let i = 0, s = 0; i < months; i++) {
-    const year = p.start + Math.floor(i / 12);
-    while (s + 1 < segments.length && segments[s + 1].from <= year) s++;
-    const seg = segments[s];
-    monthly.push({ expense: seg.expense, index, ret: rate(seg.ret) });
-    index *= 1 + rate(seg.infl);
-  }
+  // Every section follows the same rule, so adding one never changes another.
+  const streams = [{ key: "living", expense: p.expense, infl: p.infl, ret: p.ret, start: base.start, end: base.end }]
+    .concat(phases.map((x, i) => Object.assign({ key: "s" + i }, x)));
+  streams.forEach(t => {
+    t.mInf = rate(t.infl);
+    t.extra = p.inflToStart ? Math.max(0, t.start - p.baseYear) * 12 : 0;
+  });
+  const retOf = {};
+  streams.forEach(t => { retOf[t.key] = rate(t.ret); });
   const lumpByYear = {};
   p.lumps.forEach(l => {
     // One-time spend amounts are entered in future-year rupees; do not inflate them.
     lumpByYear[l.year] = (lumpByYear[l.year] || 0) + l.amount;
   });
 
-  const keys = ["living", "emi"].concat(p.buckets.map((b, i) => "b" + i), ["lump"], p.incomes.map((x, i) => "income" + i));
+  const keys = streams.map(t => t.key).concat(["emi"]).concat(p.buckets.map((b, i) => "b" + i), ["lump"], p.incomes.map((x, i) => "income" + i));
   const req = {}, nominal = {};
   keys.forEach(k => { req[k] = 0; nominal[k] = 0; });
   const yearly = [];
@@ -409,8 +386,12 @@ function calc(p, detail) {
   for (let month = months; month >= 1; month--) {
     const yi = Math.floor((month - 1) / 12), curr = p.start + yi;
     const w = {};
-    const m = monthly[month - 1];
-    w.living = m.expense * m.index;
+    let living = 0;
+    streams.forEach(t => {
+      const since = month - 1 - (t.start - p.start) * 12;
+      w[t.key] = curr >= t.start && curr <= t.end ? t.expense * Math.pow(1 + t.mInf, since + t.extra) : 0;
+      living += w[t.key];
+    });
     w.emi = (p.loanEnd !== 0 && curr <= p.loanEnd) ? p.emi : 0;
     let annual = 0;
     p.buckets.forEach((b, i) => { const a = (month % 12 === 0 && b.start <= curr && curr <= b.end) ? b.amount * Math.pow(1 + b.inflation, Math.max(0, curr - b.start)) : 0; w["b" + i] = a; annual += a; });
@@ -421,15 +402,15 @@ function calc(p, detail) {
     });
     let sum = 0;
     for (const k of keys) {
-      req[k] = (req[k] + w[k]) / (1 + m.ret);
+      req[k] = (req[k] + w[k]) / (1 + (k in retOf ? retOf[k] : mRet));
       nominal[k] += w[k];
       sum += req[k];
     }
     if (detail) {
       const y = yearly[yi];
-      y.living += w.living; y.emi += w.emi; y.lump += w.lump; y.annual += annual;
+      y.living += living; y.emi += w.emi; y.lump += w.lump; y.annual += annual;
       y.income += keys.filter(k => k.startsWith("income")).reduce((a, k) => a - w[k], 0);
-      y.total += w.living + w.emi + w.lump + annual + keys.filter(k => k.startsWith("income")).reduce((a, k) => a + w[k], 0);
+      y.total += living + w.emi + w.lump + annual + keys.filter(k => k.startsWith("income")).reduce((a, k) => a + w[k], 0);
       if ((month - 1) % 12 === 0) y.startCorpus = Math.max(0, sum);
     }
   }
@@ -531,7 +512,7 @@ function renderScenarioComparison() {
     const st = normalizeState(item.data), missing = REQUIRED.some(r => blank(st[r[0]]));
     if (missing) return { name:item.name, status:"Incomplete", target:null, years:"–", buffer:num(st.buffer) };
     const q = calc(params(st), false);
-    return q.errors.length ? { name:item.name, status:"Check inputs", target:null, years:"–", buffer:num(st.buffer) } : { name:item.name, status:"Ready", target:q.required*(1+num(st.buffer)/100), years:yr(st.end)-yr(st.start)+1, buffer:num(st.buffer) };
+    return q.errors.length ? { name:item.name, status:"Check inputs", target:null, years:"–", buffer:num(st.buffer) } : { name:item.name, status:"Ready", target:q.required*(1+num(st.buffer)/100), years:q.years, buffer:num(st.buffer) };
   });
   if (!rows.length) { table.innerHTML = "<tbody><tr><td>Create or save a scenario to compare it here.</td></tr></tbody>"; return; }
   table.innerHTML = `<thead><tr><th>Scenario</th><th>Retirement period</th><th>Safety buffer</th><th>Corpus target</th><th>Status</th></tr></thead><tbody>` + rows.map(x => `<tr><td>${esc(x.name)}</td><td>${x.years === "–" ? "–" : x.years + " years"}</td><td>${x.buffer}%</td><td>${x.target === null ? "–" : words(x.target)}</td><td>${x.status}</td></tr>`).join("") + "</tbody>";
@@ -628,18 +609,34 @@ function short(v) {
 }
 
 /* ---------- state to calc params ---------- */
-function params(state = S) {
+const fullYear = v => { const y = yr(v); return y >= 1900 && y <= 2200 ? y : NaN; };
+// One entry per section card; blank years and rates are the same as the first section.
+function sectionParams(x, i, state) {
+  const pick = (own, first) => blank(own ?? "") ? first : own;
   return {
+    i, label: x.name || "Spending and returns " + (i + 2), enabled: x.enabled !== false,
+    expense: num(x.expense), infl: num(pick(x.infl, state.infl)) / 100, ret: num(pick(x.ret, state.ret)) / 100,
+    start: fullYear(pick(x.start, state.start)), end: fullYear(pick(x.end, state.end))
+  };
+}
+function params(state = S) {
+  const all = (state.phases || []).map((x, i) => sectionParams(x, i, state));
+  const phases = all.filter(x => x.enabled && x.expense !== 0 && Number.isInteger(x.start) && Number.isInteger(x.end));
+  const base = { start: yr(state.start), end: yr(state.end) };
+  const ok = Number.isInteger(base.start) && Number.isInteger(base.end);
+  const p = {
     expense: num(state.expense), infl: num(state.infl) / 100, ret: num(state.ret) / 100, buffer: num(state.buffer) / 100,
-    start: yr(state.start), end: yr(state.end),
+    base, phases, sections: all,
+    start: ok ? Math.min(base.start, ...phases.map(x => x.start)) : base.start,
+    end: ok ? Math.max(base.end, ...phases.map(x => x.end)) : base.end,
     loanOn: !!state.sections.loan && state.sectionEnabled.loan !== false,
     emi: state.sections.loan && state.sectionEnabled.loan !== false ? num(state.emi) : 0, loanEnd: state.sections.loan && state.sectionEnabled.loan !== false ? (yr(state.loanEnd) || 0) : 0,
-    phases: (state.phases || []).filter(x => x.enabled !== false).map(x => ({ from: yr(x.from), expense: blank(x.expense) ? null : num(x.expense), infl: blank(x.infl) ? null : num(x.infl) / 100, ret: blank(x.ret) ? null : num(x.ret) / 100 })),
     mode: state.mode, inflToStart: !!state.inflToStart, baseYear: BASE_YEAR, baseMonth: BASE_MONTH,
     incomes: state.sections.incomes && state.sectionEnabled.incomes !== false ? state.incomes.filter(x => x.enabled !== false).map(x => ({ name:x.name, amount:num(x.amount), start:yr(x.start), end:yr(x.end), growth:num(x.growth)/100 })) : [],
     buckets: state.sections.buckets && state.sectionEnabled.buckets !== false ? state.buckets.filter(b => b.enabled !== false).map(b => ({ name: b.name, amount: num(b.amount), start: yr(b.start), end: yr(b.end), inflation: num(b.inflation) / 100 })) : [],
     lumps: state.sections.lumps && state.sectionEnabled.lumps !== false ? state.lumps.filter(l => l.enabled !== false).map(l => ({ year: yr(l.year), amount: num(l.amount) })) : []
   };
+  return p;
 }
 
 /* ---------- render ---------- */
@@ -648,7 +645,6 @@ function render() {
   const p = params();
   const missing = REQUIRED.filter(r => blank(S[r[0]])).map(r => r[1]);
   el("realValues").checked = !!S.realValues;
-  renderPhaseRanges(p);
   if (missing.length) {
     R = { errors: ["incomplete"] };
     renderIdle(missing);
@@ -658,6 +654,7 @@ function render() {
     renderVerdict(p, R);
   }
   const ok = !R.errors.length;
+  renderSectionResults(p, ok ? R : null);
   document.querySelectorAll(".results > section, .results > .note").forEach(s => { s.hidden = !ok; });
   if (ok) { renderChart(); renderBreakdown(p, R); renderSens(p); renderYears(p, R); }
   document.querySelectorAll("[data-h]").forEach(h => { const v = S[h.dataset.h]; h.textContent = blank(v) ? "" : words(num(v)); });
@@ -675,9 +672,10 @@ function warnings(p) {
   const w = [];
   if (!Number.isInteger(p.start) || !Number.isInteger(p.end) || p.start > p.end) return w;
   if (p.loanOn && p.emi > 0 && p.loanEnd === 0) w.push("Enter the last EMI year, otherwise the loan is left out.");
-  p.phases.forEach(x => {
-    if (!Number.isInteger(x.from)) w.push("An added spending and returns section has no start year, so it is left out.");
-    else if (!phaseApplies(p, x)) w.push("The section starting " + x.from + " is ignored: it must start after " + p.start + " and no later than " + p.end + ".");
+  p.sections.forEach(x => {
+    if (!x.enabled) return;
+    if (!x.expense) w.push("Enter a monthly expense for “" + x.label + "”, otherwise it adds nothing.");
+    else if (!Number.isInteger(x.start) || !Number.isInteger(x.end)) w.push("Enter full years for “" + x.label + "”; it is left out for now.");
   });
   p.buckets.forEach(b => {
     if (!Number.isInteger(b.start) || !Number.isInteger(b.end) || !(b.amount > 0)) return;
@@ -701,9 +699,9 @@ function renderVerdict(p, r) {
   const incomeTotal = r.keys.filter(k => k.startsWith("income")).reduce((a, k) => a - r.nominal[k], 0);
   const target = r.required * (1 + p.buffer);
   const first = r.yearly[0].total;
-  const realTarget = target / priceFactor(p, p.start, BASE_YEAR);
+  const realTarget = target / Math.pow(1 + p.infl, Math.max(0, p.start - BASE_YEAR));
   const w = warnings(p);
-  el("printSummary").innerHTML = `<h2>Plan assumptions</h2><p>Monthly expenses today: ${inr(p.expense)} · Inflation: ${(p.infl*100).toFixed(2)}% · Return: ${(p.ret*100).toFixed(2)}% · Safety buffer: ${(p.buffer*100).toFixed(1)}%</p><p>Withdrawal period: ${p.start}–${p.end} · Additional income streams: ${p.incomes.length}</p>` + resolvePhases(p).slice(1).map(s => `<p>From ${s.from}: monthly expenses ${inr(s.expense)} (today's terms) · Inflation: ${(s.infl*100).toFixed(2)}% · Return: ${(s.ret*100).toFixed(2)}%</p>`).join("");
+  el("printSummary").innerHTML = `<h2>Plan assumptions</h2><p>Monthly expenses today: ${inr(p.expense)} · Inflation: ${(p.infl*100).toFixed(2)}% · Return: ${(p.ret*100).toFixed(2)}% · Safety buffer: ${(p.buffer*100).toFixed(1)}%</p><p>Withdrawal period: ${p.start}–${p.end} · Additional income streams: ${p.incomes.length}</p>` + p.phases.map(x => `<p>${esc(x.label)}: monthly expense ${inr(x.expense)} · ${x.start}–${x.end} · Inflation: ${(x.infl*100).toFixed(2)}% · Return: ${(x.ret*100).toFixed(2)}%</p>`).join("");
   v.innerHTML = `<div><span class="pill">Corpus needed${p.buffer ? " · incl. buffer" : ""}</span>
     <p class="big">${words(target)} <small>${inr(target)} target at the start of ${p.start} · base requirement ${words(r.required)}</small></p>
     <div class="note">Equivalent purchasing power today: <b>${words(realTarget)}</b></div></div>
@@ -712,7 +710,7 @@ function renderVerdict(p, r) {
       <div class="fact"><b>${inr(grossSpent)}</b><span>total expenses, future rupees</span></div>
       <div class="fact"><b>${inr(incomeTotal)}</b><span>income over retirement</span></div>
       <div class="fact"><b>${inr(first)}</b><span>net withdrawals in ${p.start}</span></div>
-      <div class="fact"><b>${p.expense > 0 ? trim(r.required / (p.expense * 12)) + "×" : "–"}</b><span>yearly living expense</span></div>
+      <div class="fact"><b>${p.expense > 0 ? trim(r.required / (p.phases.reduce((a, x) => a + x.expense, p.expense) * 12)) + "×" : "–"}</b><span>yearly living expense</span></div>
     </div>` + (w.length ? `<ul class="warns">${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
 }
 
@@ -728,7 +726,7 @@ function renderChart() {
   const W = 760, H = 320, L = 60, Rr = 16, T = 14, B = 30;
   const corpus = chartMode === "corpus";
   const real = !!S.realValues;
-  const deflate = (value, year) => real ? value / priceFactor(p, year, BASE_YEAR) : value;
+  const deflate = (value, year) => real ? value / Math.pow(1 + p.infl, Math.max(0, year - BASE_YEAR)) : value;
   const vals = corpus ? r.yearly.map(y => deflate(y.startCorpus, y.year)).concat([0]) : r.yearly.map(y => deflate(y.total, y.year));
   const top = (Math.max.apply(null, vals) || 1) * 1.06;
   const step = niceStep(top, 5), ymax = Math.ceil(top / step) * step;
@@ -760,10 +758,6 @@ function renderChart() {
     });
     el("legend").innerHTML = SEGS.map(s => `<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join("");
   }
-  resolvePhases(p).slice(1).forEach(s => {
-    const bx = xp(s.from - p.start);
-    body += `<line x1="${bx}" x2="${bx}" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" stroke-dasharray="4 4"/><text x="${bx + 4}" y="${T + 10}">${s.from}</text>`;
-  });
   el("chart").innerHTML = g + body + `<line id="cur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/><rect x="${L}" y="${T}" width="${pw}" height="${H - T - B}" fill="transparent"/>`;
   ctx = { corpus, n, L, pw, W, xp, xc, vals };
   el("readout").textContent = corpus ? "Move over the chart to read a year." : "Move over the chart to read a year.";
@@ -780,11 +774,11 @@ function hover(e) {
   const c = el("cur"); c.setAttribute("x1", cx); c.setAttribute("x2", cx); c.setAttribute("visibility", "visible");
   if (ctx.corpus) {
     el("readout").innerHTML = i < n
-      ? `<b>Start of ${p.start + i}</b> · need <b>${inr(ctx.vals[i])}</b> · spend that year <b>${inr(S.realValues ? R.yearly[i].total / priceFactor(p, p.start + i, BASE_YEAR) : R.yearly[i].total)}</b>`
+      ? `<b>Start of ${p.start + i}</b> · need <b>${inr(ctx.vals[i])}</b> · spend that year <b>${inr(S.realValues ? R.yearly[i].total / Math.pow(1 + p.infl, Math.max(0, p.start + i - BASE_YEAR)) : R.yearly[i].total)}</b>`
       : `<b>End of ${p.end}</b> · corpus <b>₹0</b>`;
   } else {
     const d = R.yearly[i];
-    const factor = S.realValues ? priceFactor(p, d.year, BASE_YEAR) : 1;
+    const factor = S.realValues ? Math.pow(1 + p.infl, Math.max(0, d.year - BASE_YEAR)) : 1;
     el("readout").innerHTML = `<b>${d.year}</b> · net withdrawals <b>${inr(d.total / factor)}</b><br>Living ${inr(d.living / factor)} · EMI ${inr(d.emi / factor)} · Yearly ${inr(d.annual / factor)} · One-time ${inr(d.lump / factor)} · Income ${inr(d.income / factor)}`;
   }
 }
@@ -795,7 +789,8 @@ chartEl.addEventListener("pointerleave", () => { const c = el("cur"); if (c) c.s
 
 /* breakdown */
 function renderBreakdown(p, r) {
-  const rows = [["Living expenses", "var(--c-living)", "living"]];
+  const rows = [[p.phases.length ? "Spending and returns 1, " + p.base.start + "–" + p.base.end : "Living expenses", "var(--c-living)", "living"]];
+  p.phases.forEach((x, i) => rows.push([x.label + ", " + x.start + "–" + x.end, "var(--c-living)", "s" + i]));
   if (r.nominal.emi > 0) rows.push(["Loan EMI to " + p.loanEnd, "var(--c-emi)", "emi"]);
   p.buckets.forEach((b, i) => { if (r.nominal["b" + i] > 0) rows.push([(b.name || "Yearly spend") + " " + b.start + "–" + b.end, "var(--c-annual)", "b" + i]); });
   if (r.nominal.lump > 0) rows.push(["One-time spends", "var(--c-lump)", "lump"]);
@@ -814,8 +809,7 @@ function renderSens(p) {
   let h = `<thead><tr><th class="corner">Return ↓ · Inflation →</th>${dI.map(d => `<th>${pct(p.infl + d)}</th>`).join("")}</tr></thead><tbody>`;
   dR.forEach(a => {
     h += `<tr><td>${pct(p.ret + a)}</td>` + dI.map(b => {
-      const shift = (v, d) => v === null ? null : v + d;
-      const q = Object.assign({}, p, { ret: p.ret + a, infl: p.infl + b, phases: p.phases.map(x => Object.assign({}, x, { ret: shift(x.ret, a), infl: shift(x.infl, b) })) });
+      const q = Object.assign({}, p, { ret: p.ret + a, infl: p.infl + b, phases: p.phases.map(x => Object.assign({}, x, { ret: x.ret + a, infl: x.infl + b })) });
       const c = calc(q, false);
       return `<td class="${a === 0 && b === 0 ? "base" : ""}">${c.errors.length ? "–" : words(c.required * (1 + p.buffer))}</td>`;
     }).join("") + "</tr>";
@@ -826,34 +820,44 @@ function renderSens(p) {
 /* schedule */
 function renderYears(p, r) {
   const real = !!S.realValues;
-  const fmt = (v, year) => inr(real ? v / priceFactor(p, year, BASE_YEAR) : v);
+  const fmt = (v, year) => inr(real ? v / Math.pow(1 + p.infl, Math.max(0, year - BASE_YEAR)) : v);
   el("years").innerHTML = `<thead><tr><th>Year</th><th>Living</th><th>EMI</th><th>Yearly</th><th>One-time</th><th>Income</th><th>Net withdrawals</th><th>Corpus needed at start</th></tr></thead><tbody>` +
     r.yearly.map(d => `<tr><td>${d.year}</td><td>${fmt(d.living,d.year)}</td><td>${fmt(d.emi,d.year)}</td><td>${fmt(d.annual,d.year)}</td><td>${fmt(d.lump,d.year)}</td><td>${fmt(d.income,d.year)}</td><td>${fmt(d.total,d.year)}</td><td>${fmt(d.startCorpus,d.year)}</td></tr>`).join("") + "</tbody>";
 }
 
 /* ---------- repeating rows ---------- */
-function renderPhaseRanges(p) {
-  const froms = p.phases.filter(x => phaseApplies(p, x)).map(x => x.from).sort((a, b) => a - b);
-  const until = from => { const next = froms.find(f => f > from); return next ? next - 1 : p.end; };
-  el("baseRange").textContent = froms.length ? "Applies " + p.start + "–" + until(p.start) : "";
+// What each section adds to the target, shown on its card.
+function renderSectionResults(p, r) {
+  const text = (key, expense, start) => {
+    const years = p.inflToStart ? Math.max(0, start - BASE_YEAR) : 0;
+    const info = p.sections.length ? "Adds " + words(r.req[key] * (1 + p.buffer)) + " to the corpus · " : "";
+    const infl = key === "living" ? p.infl : p.phases[+key.slice(1)].infl;
+    const rate = p.mode === "eff" ? Math.pow(1 + infl, 1 / 12) - 1 : infl / 12;
+    return info + inr(expense * Math.pow(1 + rate, years * 12)) + " a month in " + start;
+  };
+  el("baseResult").textContent = r && p.sections.length ? text("living", p.expense, p.base.start) : "";
   S.phases.forEach((x, i) => {
-    const node = document.querySelector('[data-range="' + i + '"]');
+    const node = document.querySelector('[data-result="' + i + '"]');
     if (!node) return;
-    const from = yr(x.from);
-    node.textContent = x.enabled !== false && phaseApplies(p, { from }) ? "Applies " + from + "–" + until(from) : "";
+    const n = r ? p.phases.findIndex(q => q.i === i) : -1;
+    node.textContent = n < 0 ? "" : text("s" + n, p.phases[n].expense, p.phases[n].start);
   });
 }
 function renderPhases() {
-  const field = (i, key, label, value, placeholder, before, after, step) => `<div class="field"><label for="ph-${key}-${i}">${label}</label><div class="inp">${before ? `<span>${before}</span>` : ""}<input id="ph-${key}-${i}" data-list="phases" data-i="${i}" data-f="${key}" type="number" step="${step}" inputmode="decimal" value="${esc(value ?? "")}" placeholder="${placeholder}">${after ? `<span class="after">${after}</span>` : ""}</div>${key === "expense" ? `<div class="hint">${blank(value ?? "") ? "" : words(num(value))}</div>` : ""}</div>`;
+  const field = (i, key, label, value, placeholder, before, after, step) => `<div class="field"><label for="ph-${key}-${i}">${label}</label><div class="inp">${before ? `<span>${before}</span>` : ""}<input id="ph-${key}-${i}" data-list="phases" data-i="${i}" data-f="${key}" type="${key === "name" ? "text" : "number"}" step="${step}" value="${esc(value ?? "")}" placeholder="${esc(placeholder)}">${after ? `<span class="after">${after}</span>` : ""}</div>${key === "expense" ? `<div class="hint">${blank(value ?? "") ? "" : words(num(value))}</div>` : ""}</div>`;
   el("phases").innerHTML = S.phases.map((x, i) => `<section class="panel phase ${x.enabled === false ? "disabled-item" : ""}">
     <div class="phase-head"><h3>Spending and returns ${i + 2}</h3><button type="button" class="x" data-del="phases" data-i="${i}">Remove</button></div>
     <label class="item-enable"><input type="checkbox" data-item-enable="phases" data-i="${i}" ${x.enabled !== false ? "checked" : ""}> Include in calculation</label>
-    <div class="hint phase-range" data-range="${i}"></div>
-    ${field(i, "from", "From year", x.from, "e.g. 2045", "", "", "1")}
-    ${field(i, "expense", "Monthly expense (in today's rupees)", x.expense, "same as before", "₹", "", "5000")}
+    <div class="hint phase-range" data-result="${i}"></div>
+    ${field(i, "name", "Name (optional)", x.name, "e.g. Parents' support", "", "", "")}
+    ${field(i, "expense", "Monthly expense today", x.expense, "e.g. 20000", "₹", "", "5000")}
     <div class="row2">
-      ${field(i, "infl", "Inflation / yr", x.infl, "same", "", "%", "0.25")}
-      ${field(i, "ret", "Return on corpus / yr", x.ret, "same", "", "%", "0.25")}
+      ${field(i, "infl", "Inflation / yr", x.infl, S.infl || "same as first", "", "%", "0.25")}
+      ${field(i, "ret", "Return on corpus / yr", x.ret, S.ret || "same as first", "", "%", "0.25")}
+    </div>
+    <div class="row2">
+      ${field(i, "start", "First withdrawal year", x.start, S.start || "same as first", "", "", "1")}
+      ${field(i, "end", "Last withdrawal year", x.end, S.end || "same as first", "", "", "1")}
     </div>
   </section>`).join("");
 }
@@ -906,7 +910,7 @@ document.addEventListener("input", e => {
     render();
   } else if (t.dataset.k) {
     S[t.dataset.k] = t.type === "checkbox" ? t.checked : t.value;
-    if (t.dataset.k === "end") renderLists();
+    if (["infl", "ret", "start", "end"].includes(t.dataset.k)) renderPhases();
     render();
   }
 });
@@ -940,9 +944,9 @@ document.addEventListener("click", e => {
   if (t.dataset.rm) { S.sections[t.dataset.rm] = false; syncSections(); render(); }
 });
 el("addPhase").addEventListener("click", () => {
-  S.phases.push({ from:"", expense:"", infl:"", ret:"", enabled:true });
+  S.phases.push({ name:"", expense:"", infl:"", ret:"", start:"", end:"", enabled:true });
   renderLists(); render();
-  el("ph-from-" + (S.phases.length - 1)).focus();
+  el("ph-expense-" + (S.phases.length - 1)).focus();
 });
 el("addIncome").addEventListener("click", () => { S.incomes.push({ name:"", amount:"", start:"", end:"", growth:"0", enabled:true }); renderLists(); render(); });
 el("addBucket").addEventListener("click", () => { S.buckets.push({ name: "", amount: "", start: "", end: "", inflation: "0", enabled:true }); renderLists(); render(); });
